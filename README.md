@@ -1,114 +1,50 @@
+# Практическая работа № 2. Локальный CI/CD в Ubuntu
 
-# 🚀 CI/CD Demo App (Python)
+HTTP-сервис использует `src/calculator.py` из учебного проекта `ThisIsMikeyS/cicd-demo-app`.
+В контейнере он слушает `0.0.0.0:8080`. На хосте Ansible публикует его на `127.0.0.1:18080`.
 
-![CI](https://github.com/ThisIsMikeyS/cicd-demo-app/actions/workflows/python-app.yml/badge.svg)
-![Coverage](https://img.shields.io/badge/coverage-100%25-brightgreen.svg)
-![Lint](https://img.shields.io/badge/lint-passing-brightgreen.svg)
-![Last Commit](https://img.shields.io/github/last-commit/ThisIsMikeyS/cicd-demo-app)
-[![codecov](https://codecov.io/gh/ThisIsMikeyS/cicd-demo-app/branch/main/graph/badge.svg)](https://codecov.io/gh/ThisIsMikeyS/cicd-demo-app)
-
-
-A minimal Python project to demonstrate continuous integration (CI) and code quality enforcement using GitHub Actions, `unittest`, `coverage.py`, and `flake8`.
-
----
-
-## ✨ Features
-
-- ✅ Basic Python calculator module (`add`, `subtract`, `multiply`, `divide`)
-- 🧪 Unit-tested with `unittest`
-- 📊 Coverage reporting via `coverage.py`
-- 🧼 Linting enforced using `flake8` for code quality
-- 🔁 CI pipeline with GitHub Actions
-- 🛠 Compatible with Visual Studio 2022 on Windows 11
-
----
-
-## 📁 Project Structure
-
-```
-CICDDemoApp/
-├── src/
-│   └── calculator.py            # Application logic
-├── tests/
-│   └── test_calculator.py       # Unit tests
-├── .github/
-│   └── workflows/
-│       └── python-app.yml       # CI/CD pipeline config
-├── .coveragerc                  # Coverage config
-├── .flake8                      # Flake8 linting config
-├── requirements.txt             # Project dependencies
-├── README.md                    # Project documentation
-├── LICENSE                      # MIT License
-```
-
----
-
-## 🧪 Running the Tests Locally
+## Python
 
 ```bash
-# Run unit tests
-python -m unittest discover -s tests
-
-# Run tests with coverage
-coverage run -m unittest discover -s tests
-coverage report
+python3 -m unittest discover -s tests -v
+python3 -m flake8 src tests
+python3 -m coverage run --source=src -m unittest discover -s tests -v
+python3 -m coverage xml -o coverage.xml
 ```
 
----
+Для офлайн-запуска нужны заранее установленные `flake8` и `coverage` или локальный каталог wheels, путь к которому Jenkins получает из `LAB_WHEELHOUSE`. Список Python-зависимостей находится в `requirements.txt`.
 
-## 🧼 Lint Check (flake8)
+## Jenkins
+
+Создайте задание типа **Pipeline**, выберите **Pipeline script** и вставьте `Jenkinsfile`. Jenkins, Docker Engine и Ansible работают в одной Ubuntu. У пользователя Jenkins должен быть доступ к локальному сокету Docker. В Ansible должна быть установлена коллекция `community.docker`.
+
+| Параметр | Тип | Значение по умолчанию |
+| --- | --- | --- |
+| `REPO_URL` | String | `file:///var/lib/jenkins/lab2-source.git` |
+| `GIT_BRANCH` | String | `master` |
+| `RUN_TESTS` | Boolean | `true` |
+| `DEPLOY` | Boolean | `false` |
+| `APP_PORT` | String | `18080` |
+
+Для `REPO_URL` можно указать URL личного форка, когда сеть доступна. При офлайн-работе задайте URL локального Git-репозитория, доступного Jenkins. Ветка `broken-tests` намеренно ожидает `6` вместо `5` в `test_add`.
+
+## Docker и Ansible
+
+Для сборки без сети в Docker Engine заранее должен быть доступен `python:3.12-slim`.
 
 ```bash
-flake8 src tests
+image="student-app:manual-$(git rev-parse --short=8 HEAD)"
+docker image inspect python:3.12-slim >/dev/null
+docker build --network=none --pull=false -t "$image" .
+ansible-playbook -i localhost, ansible/deploy.yml --syntax-check
+ansible-playbook -i localhost, ansible/deploy.yml \
+  -e "app_image=$image app_port=18080"
+docker ps --filter 'name=^/student-app$'
+curl --fail -i http://127.0.0.1:18080/health
+curl --fail 'http://127.0.0.1:18080/add?a=2&b=3'
 ```
 
----
+Ожидаемые ответы `{"status":"ok"}` и `{"result":5}`. Неверные или отсутствующие операнды дают HTTP 400.
+Ansible использует `connection: local` и сокет `/var/run/docker.sock`. Повторный запуск с тем же тегом и портом должен дать `changed=0` и сохранить ID контейнера и время `StartedAt`.
 
-## ⚙️ CI/CD Pipeline (GitHub Actions)
-
-This repo includes a GitHub Actions workflow that:
-
-- Runs on `push` and `pull_request` to `main`
-- Installs Python 3.10
-- Installs dependencies from `requirements.txt`
-- Runs `flake8` for code linting
-- Runs `unittest` with coverage tracking
-- Fails the build if linting or tests fail
-
-Workflow location:
-
-```
-.github/workflows/python-app.yml
-```
-
----
-
-## 🚀 Getting Started (Development)
-
-### Prerequisites
-
-- Python 3.10+
-- GitHub account
-- (Optional) Visual Studio 2022 with Python development tools
-
-### Clone and Run
-
-```bash
-git clone https://github.com/ThisIsMikeyS/cicd-demo-app.git
-cd cicd-demo-app
-python src/calculator.py
-```
-
----
-
-## 🧑‍💻 Author
-
-**Michael Saunders**  
-Freelance Software & Systems Developer | Technical Writer  
-[LinkedIn](https://www.linkedin.com/in/michael-saunders-805785128/) · [GitHub](https://github.com/ThisIsMikeyS)
-
----
-
-## 📚 License
-
-This project is licensed under the MIT License – see the `LICENSE` file for details.
+Для отката примените playbook с прежним локальным тегом из `build-info.txt`. Для остановки учебного контейнера используйте `docker stop student-app`, для удаления после остановки — `docker rm student-app`.
