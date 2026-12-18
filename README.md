@@ -20,13 +20,13 @@ python3 -m coverage xml -o coverage.xml
 
 | Параметр | Тип | Значение по умолчанию |
 | --- | --- | --- |
-| `REPO_URL` | String | `file:///var/lib/jenkins/lab2-source.git` |
+| `REPO_URL` | String | `https://github.com/deni31formax-bot/cicd-demo-app.git` |
 | `GIT_BRANCH` | String | `master` |
 | `RUN_TESTS` | Boolean | `true` |
 | `DEPLOY` | Boolean | `false` |
 | `APP_PORT` | String | `18080` |
 
-Для `REPO_URL` можно указать URL личного форка, когда сеть доступна. При офлайн-работе задайте URL локального Git-репозитория, доступного Jenkins. Ветка `broken-tests` намеренно ожидает `6` вместо `5` в `test_add`.
+По умолчанию Jenkins получает код из личного форка. При офлайн-работе задайте URL локального Git-репозитория, доступного Jenkins. Ветка `broken-tests` намеренно ожидает `6` вместо `5` в `test_add`.
 
 ## Docker и Ansible
 
