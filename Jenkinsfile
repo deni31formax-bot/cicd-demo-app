@@ -9,7 +9,7 @@ pipeline {
     }
 
     parameters {
-        string(name: 'REPO_URL', defaultValue: 'file:///var/lib/jenkins/lab2-source.git', trim: true,
+        string(name: 'REPO_URL', defaultValue: 'https://github.com/deni31formax-bot/cicd-demo-app.git', trim: true,
                description: 'Git repository URL')
         string(name: 'GIT_BRANCH', defaultValue: 'master', trim: true, description: 'Git branch')
         booleanParam(name: 'RUN_TESTS', defaultValue: true, description: 'Run unit tests and coverage')
